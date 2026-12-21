@@ -851,17 +851,47 @@
       atkStmt.free();
       if (hasAttacks) html += atkHtml;
 
-      // Trainer Text
+      // ----------------------------------------------------------------------
+      // ATTRIBUTE SECTION: TRAINER CARDS
+      // ----------------------------------------------------------------------
       const trStmt = db.prepare(`
-        SELECT TrainerType, Text FROM trainers
+        SELECT Trainer, TrainerType, Other, TypeText, OtherReqirement, Text FROM trainers
         WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
       `);
       trStmt.bind([name, setCode, number]);
+
       if (trStmt.step()) {
         const tr = trStmt.getAsObject();
+
+        // 1. Stat Grid (Category & Affiliation / Sub-faction)
         html += `
-          <div class="section-header">Trainer Rule Text</div>
-          <div class="rule-box"><p style="margin:0;">${formatCardType(tr.Text || 'No text recorded.')}</p></div>
+          <div class="stat-grid">
+            <div class="stat-item"><strong>Category</strong> ${tr.TrainerType || tr.Trainer || 'Trainer'}</div>
+            ${tr.Other ? `<div class="stat-item"><strong>Affiliation</strong> ${tr.Other}</div>` : ''}
+          </div>
+        `;
+
+        // 2. Play Condition / Requirement (e.g. Steven's Advice, Holon cards, Pow! Hand Extension)
+        const requirement = tr.OtherReqirement || tr.OtherRequirement;
+        if (requirement) {
+          html += `
+            <div class="section-header">Play Requirement</div>
+            <div class="rule-box box-ability"><p style="margin:0;">${formatCardType(requirement)}</p></div>
+          `;
+        }
+
+        // 3. Category Rule (e.g. Supporter rule, Tool attachment rule, Stadium rule)
+        if (tr.TypeText) {
+          html += `
+            <div class="section-header">Category Rule</div>
+            <div class="rule-box box-energy"><p style="margin:0;">${formatCardType(tr.TypeText)}</p></div>
+          `;
+        }
+
+        // 4. Main Trainer Card Effect
+        html += `
+          <div class="section-header">Trainer Effect</div>
+          <div class="rule-box box-attack"><p style="margin:0;">${formatCardType(tr.Text || 'No text recorded.')}</p></div>
         `;
       }
       trStmt.free();
