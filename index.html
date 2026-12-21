@@ -426,7 +426,7 @@
     // Path where your icon images are served
     const ASSET_PATH = './media';
 
-	// TYPE & SYMBOL ICON FORMATTER
+	// TYPE FORMATTER
 	function formatCardType(value) {
 	  if (!value) return "";
 	  return String(value)
@@ -457,10 +457,14 @@
 		.replace(/\[FM\]/gi, `<img src="${ASSET_PATH}/types/FightingMetal.png" style="height: 2em; vertical-align: middle;" alt="FM">`)
 		.replace(/\[WM\]/gi, `<img src="${ASSET_PATH}/types/WaterMetal.png" style="height: 2em; vertical-align: middle;" alt="WM">`)
 		.replace(/\[DM\]/gi, `<img src="${ASSET_PATH}/types/DarkMetal.png" style="height: 2em; vertical-align: middle;" alt="DM">`)
-		
+	}	
+	// TYPE & SYMBOL ICON FORMATTER
+	function formatAbilityType(value) {
+	  if (!value) return "";
+	  return String(value)
 		// Mechanics
-		.replace(/Poké-Body/gi, `<img src="${ASSET_PATH}/pokebody.png" style="height: 1.25em; vertical-align: middle; margin-top: -0.3em;" alt="Poké-Body">`)
-		.replace(/Poké-Power/gi, `<img src="${ASSET_PATH}/pokepower.png" style="height: 1.25em; vertical-align: middle; margin-top: -0.3em;" alt="Poké-Power">`);
+		.replace(/BODY/gi, `<img src="${ASSET_PATH}/pokebody.png" style="height: 1.25em; vertical-align: middle; margin-top: -0.3em;" alt="Poké-Body">`)
+		.replace(/POWER/gi, `<img src="${ASSET_PATH}/pokepower.png" style="height: 1.25em; vertical-align: middle; margin-top: -0.3em;" alt="Poké-Power">`);
 	}
 
     async function initDB() {
@@ -818,7 +822,7 @@
         const ab = abStmt.getAsObject();
         abHtml += `
           <div class="rule-box box-ability">
-            <strong>[${ab.AbilityType || 'Ability'}] ${ab.AbilityName}</strong>
+            <strong>${formatAbilityType(ab.AbilityType || 'Ability')} ${ab.AbilityName}</strong>
             <p style="margin:4px 0 0 0;">${formatCardType(ab.Text || '')}</p>
           </div>
         `;
