@@ -457,6 +457,9 @@
 		.replace(/\[FM\]/gi, `<img src="${ASSET_PATH}/types/FightingMetal.png" style="height: 2em; vertical-align: middle;" alt="FM">`)
 		.replace(/\[WM\]/gi, `<img src="${ASSET_PATH}/types/WaterMetal.png" style="height: 2em; vertical-align: middle;" alt="WM">`)
 		.replace(/\[DM\]/gi, `<img src="${ASSET_PATH}/types/DarkMetal.png" style="height: 2em; vertical-align: middle;" alt="DM">`)
+		
+		//.replace(/ deltaspecies/gi, " δ ")
+        .replace(/deltaspecies/gi, "δ")
 	}	
 	// TYPE & SYMBOL ICON FORMATTER
 	function formatAbilityType(value) {
