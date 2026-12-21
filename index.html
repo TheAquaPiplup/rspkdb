@@ -353,7 +353,7 @@
 </head>
 <body>
 
-  <h1>English Pokémon TCG Database</h1>
+  <h1>RSPKDB</h1>
   <p class="subtitle" id="status">Loading database...</p>
 
   <div class="dashboard">
@@ -479,7 +479,7 @@
         const buffer = await response.arrayBuffer();
         db = new SQL.Database(new Uint8Array(buffer));
 
-        status.innerText = "✅ Database Connected!";
+        status.innerText = "Database Connected";
         searchInput.disabled = false;
         supertypeFilter.disabled = false;
         setFilter.disabled = false;
