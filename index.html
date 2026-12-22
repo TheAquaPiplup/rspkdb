@@ -502,7 +502,7 @@
 
     function populateSetsDropdown() {
       const setFilter = document.getElementById('setFilter');
-      const stmt = db.prepare(`SELECT Code, Name FROM sets ORDER BY rowid ASC;`);
+      const stmt = db.prepare(`SELECT Code, Name FROM engsets ORDER BY rowid ASC;`);
       while (stmt.step()) {
         const row = stmt.getAsObject();
         const opt = document.createElement('option');
@@ -570,9 +570,9 @@
 
       let sql = `
         SELECT c.Name, c."Set", c.Number, COALESCE(t.Supertype, c.Supertype) AS Supertype
-        FROM tcard c
-        LEFT JOIN triclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
-        LEFT JOIN sets s ON c."Set" = s.Code
+        FROM engtcard c
+        LEFT JOIN engtriclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
+        LEFT JOIN engsets s ON c."Set" = s.Code
         WHERE c.Name LIKE ?
       `;
 
@@ -601,10 +601,10 @@
       let sql = `
         SELECT c.Name, c."Set", c.Number, COALESCE(t.Supertype, c.Supertype) AS Supertype,
                a.AttackName, a.Cost, a.Damage, a.Text AS AttackText
-        FROM attacks a
-        JOIN tcard c ON a.Name = c.Name AND a."Set" = c."Set" AND CAST(a.Number AS TEXT) = CAST(c.Number AS TEXT)
-        LEFT JOIN triclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
-        LEFT JOIN sets s ON c."Set" = s.Code
+        FROM engattackdata a
+        JOIN engtcard c ON a.Name = c.Name AND a."Set" = c."Set" AND CAST(a.Number AS TEXT) = CAST(c.Number AS TEXT)
+        LEFT JOIN engtriclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
+        LEFT JOIN engsets s ON c."Set" = s.Code
         WHERE (a.AttackName LIKE ? OR a.Text LIKE ?)
       `;
 
@@ -631,10 +631,10 @@
       let sql = `
         SELECT c.Name, c."Set", c.Number, COALESCE(t.Supertype, c.Supertype) AS Supertype,
                ab.AbilityType, ab.AbilityName, ab.Text AS AbilityText
-        FROM abilities ab
-        JOIN tcard c ON ab.Name = c.Name AND ab."Set" = c."Set" AND CAST(ab.Number AS TEXT) = CAST(c.Number AS TEXT)
-        LEFT JOIN triclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
-        LEFT JOIN sets s ON c."Set" = s.Code
+        FROM engabilitydata ab
+        JOIN engtcard c ON ab.Name = c.Name AND ab."Set" = c."Set" AND CAST(ab.Number AS TEXT) = CAST(c.Number AS TEXT)
+        LEFT JOIN engtriclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
+        LEFT JOIN engsets s ON c."Set" = s.Code
         WHERE (ab.AbilityName LIKE ? OR ab.Text LIKE ?)
       `;
 
@@ -712,8 +712,8 @@
       const masterStmt = db.prepare(`
         SELECT c.Name, c."Set", c.Number, c.artist, c.rarity, c.ReleaseDate,
                s.Name AS SetName, s.Number AS SetTotal
-        FROM tcard c
-        LEFT JOIN sets s ON c."Set" = s.Code
+        FROM engtcard c
+        LEFT JOIN engsets s ON c."Set" = s.Code
         WHERE c.Name = ? AND c."Set" = ? AND CAST(c.Number AS TEXT) = CAST(? AS TEXT);
       `);
       masterStmt.bind([name, setCode, number]);
@@ -734,7 +734,7 @@
         SELECT p.HP, p.PokemonType, p.Stage, p.Weakness, p.Resistance, p.RetreatCost, p.EvolvesFrom, p.DexNum,
                p.Prefix, p.Suffix, p.Other,
                px.kana, px.hepburn, px.trademarked
-        FROM pokemon p
+        FROM engpokemondata p
         LEFT JOIN pokedex px ON CAST(p.DexNum AS TEXT) = CAST(px.Dex AS TEXT)
         WHERE p.Name = ? AND p."Set" = ? AND CAST(p.Number AS TEXT) = CAST(? AS TEXT);
       `);
@@ -764,7 +764,7 @@
         if (psoTerms.length > 0) {
           const placeholders = psoTerms.map(() => '?').join(',');
           const psoStmt = db.prepare(`
-            SELECT PSOName, text FROM pso 
+            SELECT PSOName, text FROM engpso 
             WHERE LOWER(PSOName) IN (${placeholders});
           `);
           psoStmt.bind(psoTerms.map(t => t.toLowerCase()));
@@ -789,7 +789,7 @@
 
           if (dualStmt.step()) {
             const d = dualStmt.getAsObject();
-            const dtPsoStmt = db.prepare(`SELECT text FROM pso WHERE LOWER(PSOName) = 'dualtype';`);
+            const dtPsoStmt = db.prepare(`SELECT text FROM engpso WHERE LOWER(PSOName) = 'dualtype';`);
             if (dtPsoStmt.step()) {
               let template = dtPsoStmt.getAsObject().text || "This Pokémon is both [?] [?] type.";
               let formattedText = template.replace('[?]', d.SymbolBrak || d.SymbolName)
@@ -814,7 +814,7 @@
 
       // Abilities
       const abStmt = db.prepare(`
-        SELECT AbilityType, AbilityName, Text FROM abilities
+        SELECT AbilityType, AbilityName, Text FROM engabilitydata
         WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
       `);
       abStmt.bind([name, setCode, number]);
@@ -835,7 +835,7 @@
 
       // Attacks
       const atkStmt = db.prepare(`
-        SELECT Cost, AttackName, Damage, Text FROM attacks
+        SELECT Cost, AttackName, Damage, Text FROM engattackdata
         WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
       `);
       atkStmt.bind([name, setCode, number]);
@@ -862,7 +862,7 @@
       // ATTRIBUTE SECTION: TRAINER CARDS
       // ----------------------------------------------------------------------
       const trStmt = db.prepare(`
-        SELECT Trainer, TrainerType, Other, TypeText, OtherReqirement, Text FROM trainers
+        SELECT Trainer, TrainerType, Other, TypeText, OtherReqirement, Text FROM engtrainerdata
         WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
       `);
       trStmt.bind([name, setCode, number]);
@@ -905,7 +905,7 @@
 
       // Energy Text
       const enStmt = db.prepare(`
-        SELECT EnergyType, EnergyProvided, Text FROM energy
+        SELECT EnergyType, EnergyProvided, Text FROM engenergydata
         WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
       `);
       enStmt.bind([name, setCode, number]);
