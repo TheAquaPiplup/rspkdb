@@ -300,7 +300,8 @@
     .box-ability { border-left-color: #3b82f6; }
     .box-attack  { border-left-color: #ef4444; }
     .box-energy  { border-left-color: #eab308; }
-    
+	.box-errata  { border-left-color: #ef4444; background: #fef2f2; color: #991b1b; }
+	
     .cost-tag {
       background: #e2e8f0;
       padding: 3px 7px;
@@ -461,14 +462,25 @@
 		//.replace(/ deltaspecies/gi, " δ ")
         .replace(/deltaspecies/gi, "δ")
 	}	
-	// TYPE & SYMBOL ICON FORMATTER
+							
 	function formatAbilityType(value) {
 	  if (!value) return "";
 	  return String(value)
 		// Mechanics
 		.replace(/BODY/gi, `<img src="${ASSET_PATH}/pokebody.png" style="height: 1.25em; vertical-align: middle; margin-top: -0.3em;" alt="Poké-Body">`)
 		.replace(/POWER/gi, `<img src="${ASSET_PATH}/pokepower.png" style="height: 1.25em; vertical-align: middle; margin-top: -0.3em;" alt="Poké-Power">`);
-	}
+    }
+
+    // ERRATA SUMMARY BOX HELPER
+    function renderErrataBox(summaryText) {
+      if (!summaryText) return "";
+      return `
+        <div class="section-header" style="color: #b91c1c; border-bottom-color: #fca5a5;">⚠️ Official Errata / Ruling</div>
+        <div class="rule-box box-errata">
+          <p style="margin:0; font-size: 13px;">${formatCardType(summaryText)}</p>
+        </div>
+      `;
+    }
 
     async function initDB() {
       const status = document.getElementById('status');
@@ -600,12 +612,13 @@
 
       let sql = `
         SELECT c.Name, c."Set", c.Number, COALESCE(t.Supertype, c.Supertype) AS Supertype,
-               a.AttackName, a.Cost, a.Damage, a.Text AS AttackText
+               a.AttackName, a.Cost, a.Damage, COALESCE(e.Text, a.Text) AS AttackText
         FROM engattackdata a
+		LEFT JOIN engattackerrata e ON a.Name = e.Name AND a."Set" = e."Set" AND CAST(a.Number AS TEXT) = CAST(e.Number AS TEXT)
         JOIN engtcard c ON a.Name = c.Name AND a."Set" = c."Set" AND CAST(a.Number AS TEXT) = CAST(c.Number AS TEXT)
         LEFT JOIN engtriclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
         LEFT JOIN engsets s ON c."Set" = s.Code
-        WHERE (a.AttackName LIKE ? OR a.Text LIKE ?)
+        WHERE (a.AttackName LIKE ? OR COALESCE(e.Text, a.Text) LIKE ?)
       `;
 
       const params = [`%${query}%`, `%${query}%`];
@@ -630,12 +643,13 @@
 
       let sql = `
         SELECT c.Name, c."Set", c.Number, COALESCE(t.Supertype, c.Supertype) AS Supertype,
-               ab.AbilityType, ab.AbilityName, ab.Text AS AbilityText
+               ab.AbilityType, ab.AbilityName, COALESCE(e.Text, ab.Text) AS AbilityText
         FROM engabilitydata ab
+		LEFT JOIN engabilityerrata e ON ab.Name = e.Name AND ab."Set" = e."Set" AND CAST(ab.Number AS TEXT) = CAST(e.Number AS TEXT)
         JOIN engtcard c ON ab.Name = c.Name AND ab."Set" = c."Set" AND CAST(ab.Number AS TEXT) = CAST(c.Number AS TEXT)
         LEFT JOIN engtriclass t ON c.Name = t.Name AND c."Set" = t."Set" AND CAST(c.Number AS TEXT) = CAST(t.Number AS TEXT)
         LEFT JOIN engsets s ON c."Set" = s.Code
-        WHERE (ab.AbilityName LIKE ? OR ab.Text LIKE ?)
+        WHERE (ab.AbilityName LIKE ? OR COALESCE(e.Text, ab.Text) LIKE ?)
       `;
 
       const params = [`%${query}%`, `%${query}%`];
@@ -729,6 +743,17 @@
         </div>
       `;
 
+      // Check for Misprint / Other Errata (Drowzee spelling, Marill retreat cost)
+      const othStmt = db.prepare(`
+        SELECT ChangeSummary FROM engothererrata
+        WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
+      `);
+      othStmt.bind([name, setCode, number]);
+      if (othStmt.step()) {
+        const oth = othStmt.getAsObject();
+        html += renderErrataBox(oth.ChangeSummary);
+      }
+      othStmt.free();
       // Pokémon Stats, Abilities, & Attacks
       const pokeStmt = db.prepare(`
         SELECT p.HP, p.PokemonType, p.Stage, p.Weakness, p.Resistance, p.RetreatCost, p.EvolvesFrom, p.DexNum,
@@ -814,8 +839,10 @@
 
       // Abilities
       const abStmt = db.prepare(`
-        SELECT AbilityType, AbilityName, Text FROM engabilitydata
-        WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
+        SELECT ab.AbilityType, ab.AbilityName, COALESCE(e.Text, ab.Text) AS Text, e.ChangeSummary AS ErrataSummary
+        FROM engabilitydata ab
+        LEFT JOIN engabilityerrata e ON ab.Name = e.Name AND ab."Set" = e."Set" AND CAST(ab.Number AS TEXT) = CAST(e.Number AS TEXT)
+        WHERE ab.Name = ? AND ab."Set" = ? AND CAST(ab.Number AS TEXT) = CAST(? AS TEXT);
       `);
       abStmt.bind([name, setCode, number]);
       let hasAbilities = false;
@@ -828,6 +855,7 @@
             <strong>${formatAbilityType(ab.AbilityType || 'Ability')} ${ab.AbilityName}</strong>
             <p style="margin:4px 0 0 0;">${formatCardType(ab.Text || '')}</p>
           </div>
+	   ${renderErrataBox(ab.ErrataSummary)}
         `;
       }
       abStmt.free();
@@ -835,8 +863,10 @@
 
       // Attacks
       const atkStmt = db.prepare(`
-        SELECT Cost, AttackName, Damage, Text FROM engattackdata
-        WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
+        SELECT a.Cost, a.AttackName, a.Damage, COALESCE(e.Text, a.Text) AS Text, e.ChangeSummary AS ErrataSummary
+        FROM engattackdata a
+        LEFT JOIN engattackerrata e ON a.Name = e.Name AND a."Set" = e."Set" AND CAST(a.Number AS TEXT) = CAST(e.Number AS TEXT)
+        WHERE a.Name = ? AND a."Set" = ? AND CAST(a.Number AS TEXT) = CAST(? AS TEXT);
       `);
       atkStmt.bind([name, setCode, number]);
       let hasAttacks = false;
@@ -853,6 +883,7 @@
             </div>
             ${atk.Text ? `<p style="margin:4px 0 0 0; color:#475569;">${formatCardType(atk.Text)}</p>` : ''}
           </div>
+	   ${renderErrataBox(atk.ErrataSummary)}
         `;
       }
       atkStmt.free();
@@ -862,8 +893,10 @@
       // ATTRIBUTE SECTION: TRAINER CARDS
       // ----------------------------------------------------------------------
       const trStmt = db.prepare(`
-        SELECT Trainer, TrainerType, Other, TypeText, OtherReqirement, Text FROM engtrainerdata
-        WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
+        SELECT tr.Trainer, tr.TrainerType, tr.Other, tr.TypeText, tr.OtherReqirement, COALESCE(e.Text, tr.Text) AS Text, e.ChangeSummary AS ErrataSummary
+        FROM engtrainerdata tr
+        LEFT JOIN engtrainererrata e ON tr.Name = e.Name AND tr."Set" = e."Set" AND CAST(tr.Number AS TEXT) = CAST(e.Number AS TEXT)
+        WHERE tr.Name = ? AND tr."Set" = ? AND CAST(tr.Number AS TEXT) = CAST(? AS TEXT);
       `);
       trStmt.bind([name, setCode, number]);
 
@@ -899,14 +932,17 @@
         html += `
           <div class="section-header">Trainer Effect</div>
           <div class="rule-box box-attack"><p style="margin:0;">${formatCardType(tr.Text || 'No text recorded.')}</p></div>
+	   ${renderErrataBox(tr.ErrataSummary)}
         `;
       }
       trStmt.free();
 
-      // Energy Text
+      // Energy Text (Includes Errata Replacement & Summary)
       const enStmt = db.prepare(`
-        SELECT EnergyType, EnergyProvided, Text FROM engenergydata
-        WHERE Name = ? AND "Set" = ? AND CAST(Number AS TEXT) = CAST(? AS TEXT);
+        SELECT en.EnergyType, en.EnergyProvided, COALESCE(e.Text, en.Text) AS Text, e.ChangeSummary AS ErrataSummary
+        FROM engenergydata en
+        LEFT JOIN engenergyerrata e ON en.Name = e.Name AND en."Set" = en."Set" AND CAST(en.Number AS TEXT) = CAST(e.Number AS TEXT)
+        WHERE en.Name = ? AND en."Set" = ? AND CAST(en.Number AS TEXT) = CAST(? AS TEXT);
       `);
       enStmt.bind([name, setCode, number]);
       if (enStmt.step()) {
@@ -917,6 +953,7 @@
             <div class="stat-item"><strong>Provides</strong> ${formatCardType(en.EnergyProvided || '1 Energy')}</div>
           </div>
           ${en.Text ? `<div class="section-header">Energy Rules</div><div class="rule-box box-energy"><p style="margin:0;">${formatCardType(en.Text)}</p></div>` : ''}
+		  ${renderErrataBox(en.ErrataSummary)}
         `;
       }
       enStmt.free();
